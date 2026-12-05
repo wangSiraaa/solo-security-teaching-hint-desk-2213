@@ -18,6 +18,7 @@ from .content import Library
 from .curator import Curator
 from .engine import Engine
 from .handoff import Handoff, build_handoff, verify_handoff
+from .pressroom import PAPERS, PressRoom
 from .receipts import Receipt
 from .verify import Verifier
 
@@ -82,6 +83,42 @@ def cmd_handoff_verify(args):
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
+def cmd_press(args):
+    lib = _load(args.library)
+    try:
+        handoff = Handoff.load(args.handoff)
+        source = verify_handoff(lib, handoff)
+        paper = PAPERS[args.paper]
+        room = PressRoom()
+        result = room.produce(
+            handoff.segments, paper, args.outdir, layout=args.layout,
+            job_id=args.job_id, ticket=handoff.ticket,
+            handoff_id=handoff.handoff_id)
+        if args.ledger:
+            room.write_ledger(args.ledger)
+    except (OSError, ValueError, KeyError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)},
+                         ensure_ascii=False, indent=2))
+        sys.exit(1)
+    summary = {
+        "ok": result.ok,
+        "job_id": result.plan.job_id,
+        "ticket": result.plan.ticket,
+        "paper": result.plan.paper.to_dict(),
+        "layout": result.plan.layout,
+        "status": result.plan.status,
+        "reason": result.plan.reason,
+        "source_texts": source["segment_texts"],
+        "readback_lines": result.readback_lines,
+        "braille_path": str(result.braille_path) if result.braille_path else None,
+        "cells_path": str(result.cells_path) if result.cells_path else None,
+        "manifest_path": str(result.manifest_path) if result.manifest_path else None,
+    }
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    if not result.ok:
+        sys.exit(2)
+
+
 def cmd_verify(args):
     lib = _load(args.library)
     eng = Engine(lib)
@@ -99,8 +136,8 @@ def cmd_verify(args):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="hintdesk")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    parser = argparse.ArgumentParser(prog="hintdesk")
+    sub = parser.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("admit"); a.add_argument("library"); a.set_defaults(fn=cmd_admit)
     m = sub.add_parser("menu"); m.add_argument("library"); m.set_defaults(fn=cmd_menu)
@@ -115,12 +152,24 @@ def main(argv=None):
     hv.add_argument("library")
     hv.add_argument("handoff")
     hv.set_defaults(fn=cmd_handoff_verify)
+    press = sub.add_parser("press", help="render a verified handoff into braille cells")
+    press.add_argument("library")
+    press.add_argument("handoff")
+    press.add_argument("outdir")
+    press.add_argument("--paper", choices=sorted(PAPERS),
+                       default="wide-continuous-cell20")
+    press.add_argument("--layout",
+                       choices=["segment_lines", "continuous_line", "reflow_book"],
+                       default="segment_lines")
+    press.add_argument("--job-id")
+    press.add_argument("--ledger", help="write the press-room ledger JSON here")
+    press.set_defaults(fn=cmd_press)
     v = sub.add_parser("verify")
     v.add_argument("library")
     v.add_argument("--choices", required=True)
     v.set_defaults(fn=cmd_verify)
 
-    args = p.parse_args(argv)
+    args = parser.parse_args(argv)
     args.fn(args)
 
 

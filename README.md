@@ -17,9 +17,14 @@ hintdesk/
   station.py   serves a reader; opens/continues receipts; keeps a hand-over ledger
   verify.py    independent replay under every hypothesis; cross-path agreement
   curator.py   intake (can a library back two useful pickups?) + round runner
-  cli.py       admit / menu / round / verify
+  handoff.py   optional ordered public-paragraph handoff for the braille room
+  braille.py   same-table six-dot cell encoding and line-by-line reverse reading
+  pressroom.py paper-width planning, embossing and read-back ledger
+  delivery.py  same-shift class allocation, vouchers, reread and paper audit
+  cli.py       admit / menu / round / handoff-verify / press / verify
 examples/      lantern.json, chain5.json, final_asym.json, twoways.json
-tests/         51 tests (content, engine, routes, verifier, acceptance)
+tools/         reproducible touch-delivery and final worktree conflict runs
+tests/         63 tests (content, engine, routes, verifier, acceptance, touch)
 ```
 
 Run the tests (no third-party deps; Python 3.10+):
@@ -35,6 +40,32 @@ python3 -m hintdesk.cli admit  examples/lantern.json
 python3 -m hintdesk.cli round  examples/lantern.json --route booklet
 python3 -m hintdesk.cli verify examples/lantern.json --choices "现场可能是谁？,灯在哪间屋亮过？"
 ```
+
+## Touch-reading handoff and braille page room
+
+The compatible operational extension adds an optional handoff without changing
+the existing receipt rules:
+
+```
+python3 -m hintdesk.cli round examples/lantern.json \
+  --route office --ticket LANTERN-TOUCH-A-20261205 \
+  --handoff delivery-evidence/02-positive/A-handoff.json
+python3 -m hintdesk.cli handoff-verify examples/lantern.json \
+  delivery-evidence/02-positive/A-handoff.json
+python3 -m hintdesk.cli press examples/lantern.json \
+  delivery-evidence/02-positive/A-handoff.json out/ \
+  --paper wide-continuous-cell20 --layout segment_lines
+```
+
+The handoff contains only the signed public transcript, the ordered delivered
+paragraphs and per-step candidate counts.  It never contains the truth, page
+ids, question bank, unclaimed branches or answer sets.  The press room renders
+those paragraphs through `hintdesk/braille_table.json`; every saved
+`.braille.txt` is read back with the same table and checked against the source
+lines.  `tools/run_touch_delivery.py` reproduces the positive two-segment run,
+the removed-second-record routing, the zero-cell-width rejection and the A/B
+class-delivery audit.  `TOUCH_DELIVERY.md` records the shift policy and the
+resulting ticket/voucher/reservation ids.
 
 ## The rules, in one place
 
