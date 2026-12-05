@@ -163,12 +163,14 @@ class Curator:
 
     def run_round(self, route: str, *,
                   choose: Callable[[Receipt, list[dict]], str] | None = None,
-                  truth=None) -> RoundOutcome:
+                  truth=None, ticket: str | None = None) -> RoundOutcome:
         """Drive two useful pickups on ``route`` ('booklet' or 'office').
 
         ``choose`` is the reader's policy: given the receipt and the live menu,
         pick the next wording.  When omitted, the curator searches for a pair of
         useful, safe pickups and replays it, so any round it admits completes.
+        ``ticket`` lets an operational delivery line use a stable ticket id;
+        the historical default remains ``<route>-ticket``.
         Returns a fully-checked ``RoundOutcome``.
         """
         truth = truth if truth is not None else self.lib.truth
@@ -183,7 +185,7 @@ class Curator:
             it = iter(plan)
             choose = lambda r, m: next(it)   # noqa: E731
         station, route_tag = self._make_station(route, truth)
-        ticket = f"{route}-ticket"
+        ticket = ticket or f"{route}-ticket"
         receipt = station.open(ticket)
         receipts = [receipt]
         pickups: list[PickupCheck] = []
